@@ -1,0 +1,659 @@
+{
+  "info": {
+    "name": "Task Management System - Users & Tasks",
+    "description": "Two independent NestJS services. Run the Users Service folder first: the \"Create user\" request saves the new id into the {{userId}} collection variable, which every task request then uses.\n\nThe \"Cross-service failure cases\" folder is the interesting part. Each request there says what to do to the Users Service before sending it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "usersUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "tasksUrl",
+      "value": "http://localhost:3002"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Users Service",
+      "item": [
+        {
+          "name": "Create user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{usersUrl}}/users",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Saves the created id into {{userId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Samy Adel\",\n  \"email\": \"samy.adel@example.com\",\n  \"department\": \"Engineering\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"userId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{usersUrl}}/users",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get user by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{usersUrl}}/users/{{userId}}",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{usersUrl}}/users/{{userId}}",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "PUT is a partial update: omitted fields keep their current value.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"Product\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate email -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{usersUrl}}/users",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "The unique constraint is translated into a 409 rather than escaping as a 500.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Someone Else\",\n  \"email\": \"samy.adel@example.com\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed email -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{usersUrl}}/users",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"X\",\n  \"email\": \"not-an-email\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown field -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{usersUrl}}/users",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "forbidNonWhitelisted rejects properties the DTO does not declare.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"X\",\n  \"email\": \"x@example.com\",\n  \"role\": \"admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed uuid -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{usersUrl}}/users/not-a-uuid",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users",
+                "not-a-uuid"
+              ]
+            },
+            "description": "ParseUUIDPipe turns what would be a 500 into an honest 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Tasks Service - happy path",
+      "item": [
+        {
+          "name": "Create task",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "description": "Validates assignedUserId against the Users Service before writing anything.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Prepare onboarding docs\",\n  \"description\": \"Draft the intern onboarding checklist\",\n  \"dueDate\": \"2026-07-25\",\n  \"assignedUserId\": \"{{userId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"enriched with the assigned user\", () => {",
+                  "  pm.expect(pm.response.json().assignedUser).to.not.be.null;",
+                  "  pm.expect(pm.response.json().assignedUserStatus).to.eql(\"OK\");",
+                  "});",
+                  "pm.collectionVariables.set(\"taskId\", pm.response.json().task.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List tasks (not enriched)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "description": "Deliberately bare: enriching N tasks would mean N cross-service calls."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get task (enriched)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Calls the Users Service live to attach name and email."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"assignedUserStatus is OK\", () =>",
+                  "  pm.expect(pm.response.json().assignedUserStatus).to.eql(\"OK\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update task",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "The assigned user is re-validated only when assignedUserId changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete task",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Cross-service failure cases",
+      "description": "The behaviour Swagger cannot demonstrate. Read each description first.",
+      "item": [
+        {
+          "name": "Unknown user -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "description": "Users answers cleanly that no such user exists, so the request is invalid: 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Ghost task\",\n  \"assignedUserId\": \"00000000-0000-4000-8000-000000000000\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"message matches the brief\", () =>",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Assigned user not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Users DOWN, create -> 503",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "description": "STOP the Users Service first (Ctrl-C in its terminal).\n\nUsers cannot be reached, so we cannot know whether the user exists. Answering 404 here would be a lie - 404 says \"never going to work\", 503 says \"try again\". Nothing is written.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"During the outage\",\n  \"assignedUserId\": \"{{userId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"503 Service Unavailable\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"not reported as 404\", () => pm.expect(pm.response.code).to.not.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Users DOWN, read -> 200 degraded",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "With the Users Service still STOPPED.\n\nThe task lives in this service's own database and is worth returning without its user details. assignedUserStatus says why the enrichment is missing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK - the read still succeeds\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"degraded, and says so\", () => {",
+                  "  pm.expect(pm.response.json().assignedUser).to.be.null;",
+                  "  pm.expect(pm.response.json().assignedUserStatus).to.eql(\"UNAVAILABLE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Users DOWN, unrelated edit -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Still with the Users Service STOPPED.\n\nThe assignment is not being changed, so there is nothing to validate and the edit goes through.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Renamed during the outage\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted user -> NOT_FOUND",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "RESTART the Users Service, then DELETE {{userId}} via the Users folder, then send this.\n\nThe task keeps a dangling assignment - deleting a user does not cascade across the service boundary. Note the status is NOT_FOUND, not UNAVAILABLE: the user is genuinely gone, which is a different fact from the service being unreachable, even though assignedUser is null in both."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"distinguishes deleted from unreachable\", () =>",
+                  "  pm.expect(pm.response.json().assignedUserStatus).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
