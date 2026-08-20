@@ -372,6 +372,81 @@
           ]
         },
         {
+          "name": "List tasks for one user (filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tasksUrl}}/tasks?assignedUserId={{userId}}",
+              "host": [
+                "{{tasksUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "assignedUserId",
+                  "value": "{{userId}}"
+                }
+              ]
+            },
+            "description": "The filter is optional - drop it and this is the request above. A user with no tasks gets an empty list, not a 404; a misspelled parameter name gets a 400 rather than every task in the system.\n\nStill not enriched, and that is what keeps the two directions of communication from meeting: if this list called the Users Service, the next request in this folder would arrive here and be sent straight back."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only that user's tasks\", () =>",
+                  "  pm.response.json().forEach((task) =>",
+                  "    pm.expect(task.assignedUserId).to.eql(pm.collectionVariables.get(\"userId\"))));",
+                  "pm.test(\"not enriched\", () =>",
+                  "  pm.response.json().forEach((task) =>",
+                  "    pm.expect(task).to.not.have.property(\"assignedUser\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A user's tasks, asked of the Users Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{usersUrl}}/users/{{userId}}/tasks",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}",
+                "tasks"
+              ]
+            },
+            "description": "The other direction, and the reason this request sits here rather than in the Users folder: it needs the task created above.\n\nSent to the Users Service on 3001. It confirms the user exists in its own database, then calls the Tasks Service with the very filter above and passes the answer back - a bare array, no envelope. Nothing about tasks is stored on this side."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"a bare array, no envelope\", () =>",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\"));",
+                  "pm.test(\"includes the task created above\", () =>",
+                  "  pm.expect(pm.response.json().map((task) => task.id))",
+                  "    .to.include(pm.collectionVariables.get(\"taskId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get task (enriched)",
           "request": {
             "method": "GET",
@@ -623,6 +698,37 @@
           ]
         },
         {
+          "name": "Tasks DOWN, a user's tasks -> 503",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{usersUrl}}/users/{{userId}}/tasks",
+              "host": [
+                "{{usersUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}",
+                "tasks"
+              ]
+            },
+            "description": "RESTART the Users Service, then STOP the Tasks Service (Ctrl-C in its terminal).\n\nThe same failure in the other direction, answered differently on purpose. The read above degrades because the task is this service's own data and is worth returning without its user's details. Here there is no local part: the whole response belongs to the Tasks Service, so 200 with an empty list would not be a smaller answer but a different one - indistinguishable from this person genuinely having no work. 503 instead. See docs/adr/0004-users-tasks-read-fails-rather-than-degrading.md.\n\nA well-formed id belonging to nobody would still be a 404 here: the user is looked up locally before any call is made, so 404 never depends on the Tasks Service being up."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"503 Service Unavailable\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"not reported as an empty list\", () => pm.expect(pm.response.code).to.not.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Deleted user -> NOT_FOUND",
           "request": {
             "method": "GET",
@@ -637,7 +743,7 @@
                 "{{taskId}}"
               ]
             },
-            "description": "RESTART the Users Service, then DELETE {{userId}} via the Users folder, then send this.\n\nThe task keeps a dangling assignment - deleting a user does not cascade across the service boundary. Note the status is NOT_FOUND, not UNAVAILABLE: the user is genuinely gone, which is a different fact from the service being unreachable, even though assignedUser is null in both."
+            "description": "RESTART both services, then DELETE {{userId}} via the Users folder, then send this.\n\nThe task keeps a dangling assignment - deleting a user does not cascade across the service boundary. Note the status is NOT_FOUND, not UNAVAILABLE: the user is genuinely gone, which is a different fact from the service being unreachable, even though assignedUser is null in both."
           },
           "event": [
             {

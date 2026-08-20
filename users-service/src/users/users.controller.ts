@@ -19,8 +19,10 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { TaskRecord } from '../tasks-client/task-record';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './user.entity';
@@ -60,6 +62,29 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'No user with that id' })
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<User> {
     return this.users.findOne(id);
+  }
+
+  @Get(':id/tasks')
+  @ApiOperation({
+    summary: 'List the tasks assigned to a user',
+    description:
+      'Confirms the user exists here, then asks the Tasks Service for their ' +
+      'tasks. A bare array, unenriched, exactly as that service returns it. ' +
+      'A user with no tasks is an empty list, not a 404. If the Tasks Service ' +
+      'cannot be reached the request fails with 503 rather than reporting an ' +
+      'empty list, which would be indistinguishable from having no work.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: [TaskRecord] })
+  @ApiBadRequestResponse({ description: 'id is not a valid uuid' })
+  @ApiNotFoundResponse({
+    description: 'No user with that id. The Tasks Service is not called.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The Tasks Service could not be reached, timed out, or failed',
+  })
+  findTasks(@Param('id', ParseUUIDPipe) id: string): Promise<TaskRecord[]> {
+    return this.users.findTasks(id);
   }
 
   @Put(':id')

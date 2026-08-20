@@ -1,7 +1,9 @@
 # Tasks Service
 
 Owns Task records. Runs on **port 3002** against **`tasks_db`**, and calls the Users Service
-over HTTP to validate an assignment before writing and to enrich a single task on read.
+over HTTP to validate an assignment before writing and to enrich a single task on read. The
+Users Service calls back the other way, into `GET /tasks?assignedUserId=…`, to answer
+`GET /users/:id/tasks`.
 
 ## Running it
 
@@ -32,7 +34,7 @@ Swagger UI at <http://localhost:3002/docs>.
 | Method | Endpoint | Success | Notable failures |
 | --- | --- | --- | --- |
 | POST | `/tasks` | 201 enriched | 400, **404 unknown assignee**, **503 Users unreachable** |
-| GET | `/tasks` | 200, not enriched | |
+| GET | `/tasks` | 200, not enriched | **400** malformed `assignedUserId`, **400** unknown query parameter |
 | GET | `/tasks/:id` | 200 enriched | 400, 404 (task missing) |
 | PUT | `/tasks/:id` | 200 enriched | 400, 404, 503 |
 | DELETE | `/tasks/:id` | 204 | 404 |
@@ -67,7 +69,34 @@ responds: a write fails in ~6s (two 3s attempts), a read degrades in ~3s.
 **`PUT` re-validates only when `assignedUserId` is present and different.** Re-checking an
 assignment nobody is touching would make every edit fail whenever Users is down, for nothing.
 
-**`GET /tasks` never enriches** — N tasks would mean N network calls.
+**`GET /tasks` never enriches** — N tasks would mean N network calls. Nor does it enrich a
+filtered list, which matters more than it looks; see below.
+
+## Filtering the list by assigned user
+
+`GET /tasks?assignedUserId=<uuid>` returns only that person's tasks. The parameter is
+optional: omit it and the endpoint lists everything, exactly as before.
+
+| Request | Answer |
+| --- | --- |
+| `?assignedUserId=<uuid of someone with tasks>` | 200, just their tasks |
+| `?assignedUserId=<uuid of someone with none>` | **200 and an empty list**, not a 404 |
+| `?assignedUserId=<uuid of a deleted user>` | 200, their tasks — a dangling assignment stays reachable |
+| `?assignedUserId=not-a-uuid` | **400** |
+| `?assignedUserdId=…` (a typo) | **400** — a misspelled filter fails loudly instead of quietly returning everything |
+
+The last row is why the parameter lives in a DTO rather than being read off the query
+string: `whitelist` and `forbidNonWhitelisted` only apply to a typed object, so without one
+an unrecognised filter would be dropped and the request answered with every task in the
+system, reported as a success.
+
+**The filtered list is not enriched either, and that is load-bearing.** The Users Service
+calls this endpoint to answer `GET /users/:id/tasks`. If the filter enriched its results,
+that request would arrive here and be sent straight back to the Users Service — a real
+cycle inside a single request. Because the list never enriches, the two directions of
+communication stay separate one-way calls that never meet. Nothing on this path touches the
+Users Service — not even to check that the id still belongs to somebody, which is what keeps
+a deleted user's tasks findable.
 
 ## Tests
 
@@ -75,6 +104,6 @@ assignment nobody is touching would make every edit fail whenever Users is down,
 npm test
 ```
 
-23 tests. The suite covers the whole failure matrix above, including that nothing is written
+30 tests. The suite covers the whole failure matrix above, including that nothing is written
 when validation cannot complete, that a 404 is never retried, and that the list endpoint
-calls the Users Service zero times.
+calls the Users Service zero times — filtered or not.

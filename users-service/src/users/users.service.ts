@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
+import { TaskRecord } from '../tasks-client/task-record';
+import { TasksClient } from '../tasks-client/tasks.client';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './user.entity';
@@ -13,6 +15,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly users: Repository<User>,
+    private readonly tasksClient: TasksClient,
   ) {}
 
   async create(dto: CreateUserDto): Promise<User> {
@@ -33,6 +36,24 @@ export class UsersService {
       throw new NotFoundException(`User with id "${id}" not found`);
     }
     return user;
+  }
+
+  /**
+   * The work this person is responsible for, fetched live from the Tasks
+   * Service. Nothing about tasks is stored here.
+   *
+   * The local lookup comes first and deliberately so: an unknown person is a
+   * 404 this service can answer on its own, and asking another service about
+   * somebody we already know nothing about would spend a network call to learn
+   * nothing - and would make a 404 depend on the Tasks Service being up.
+   *
+   * If the Tasks Service cannot answer, TasksClient throws and the request
+   * fails with 503 rather than reporting an empty list. See
+   * docs/adr/0004-users-tasks-read-fails-rather-than-degrading.md.
+   */
+  async findTasks(id: string): Promise<TaskRecord[]> {
+    await this.findOne(id);
+    return this.tasksClient.listForUser(id);
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<User> {

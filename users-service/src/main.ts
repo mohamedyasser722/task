@@ -17,22 +17,31 @@ async function bootstrap() {
     }),
   );
 
+  const config = app.get(ConfigService);
+
   const document = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
       .setTitle('Users Service')
       .setDescription(
         'Owns User records. The Tasks Service calls GET /users/:id on this ' +
-          'service to validate and enrich task assignments.',
+          'service to validate and enrich task assignments, and this service ' +
+          'calls the Tasks Service to answer GET /users/:id/tasks - which ' +
+          'fails with 503 rather than reporting an empty list when that ' +
+          'service cannot be reached.',
       )
       .setVersion('1.0.0')
       .build(),
   );
   SwaggerModule.setup('docs', app, document);
 
-  const port = app.get(ConfigService).get<string>('PORT') ?? '3001';
+  const port = config.get<string>('PORT') ?? '3001';
   await app.listen(port);
-  Logger.log(`Users Service listening on ${port} (docs at /docs)`, 'Bootstrap');
+  Logger.log(
+    `Users Service listening on ${port} (docs at /docs), ` +
+      `Tasks Service at ${config.get('TASKS_SERVICE_URL')}`,
+    'Bootstrap',
+  );
 }
 
 void bootstrap();

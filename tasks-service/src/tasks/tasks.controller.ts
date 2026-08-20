@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -22,6 +23,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { Task } from './task.entity';
@@ -50,14 +52,19 @@ export class TasksController {
 
   @Get()
   @ApiOperation({
-    summary: 'List all tasks',
+    summary: 'List tasks, optionally filtered by assigned user',
     description:
       'Not enriched, by design: enriching N tasks would mean N calls to the ' +
-      'Users Service. Use GET /tasks/:id for the enriched view.',
+      'Users Service. Use GET /tasks/:id for the enriched view. Omitting ' +
+      'assignedUserId lists every task; a user with no tasks is an empty list, ' +
+      'not a 404; tasks with a dangling assignment are still listed.',
   })
   @ApiOkResponse({ type: [Task] })
-  findAll(): Promise<Task[]> {
-    return this.tasks.findAll();
+  @ApiBadRequestResponse({
+    description: 'Malformed assignedUserId, or an unrecognised query parameter',
+  })
+  findAll(@Query() query: ListTasksQueryDto): Promise<Task[]> {
+    return this.tasks.findAll(query.assignedUserId);
   }
 
   @Get(':id')

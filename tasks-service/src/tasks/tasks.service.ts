@@ -34,12 +34,24 @@ export class TasksService {
   }
 
   /**
-   * Deliberately not enriched. Enriching a list of N tasks would mean N calls to
-   * the Users Service, and one slow response would stall the whole list. The
-   * single-task read is where enrichment belongs.
+   * Deliberately not enriched, filtered or not. Enriching a list of N tasks
+   * would mean N calls to the Users Service, and one slow response would stall
+   * the whole list. The single-task read is where enrichment belongs.
+   *
+   * Enriching the filtered list would additionally close a loop, once the Users
+   * Service can ask for one person's tasks: answering that question would send
+   * the Tasks Service straight back to the Users Service. Leaving this path off
+   * the boundary is what keeps the two directions of communication apart.
+   *
+   * An assignedUserId that no longer belongs to any user simply matches its
+   * dangling assignments. This service cannot tell the difference and does not
+   * need to.
    */
-  findAll(): Promise<Task[]> {
-    return this.tasks.find({ order: { dueDate: 'ASC', title: 'ASC' } });
+  findAll(assignedUserId?: string): Promise<Task[]> {
+    return this.tasks.find({
+      where: assignedUserId ? { assignedUserId } : {},
+      order: { dueDate: 'ASC', title: 'ASC' },
+    });
   }
 
   /**

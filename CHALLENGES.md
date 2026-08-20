@@ -68,6 +68,29 @@ which is the only reason `retry` re-issues anything. Mocking it with a hot obser
 every retry silently replayed the first outcome forever. Fixing it meant modelling the
 coldness explicitly and counting *subscriptions* rather than calls to `get`.
 
+### A test setting that was silently overridden by the real `.env`
+
+The endpoint tests set a 60ms Tasks Service timeout so the "never responds" case doesn't
+make the suite sit there for three seconds. It sat there for three seconds. `ConfigModule`
+loads `.env` into `process.env`, and `ConfigService` reads `process.env` *before* anything a
+`load` factory returned — so the real `TASKS_SERVICE_TIMEOUT_MS=3000` quietly won, and the
+test was passing while exercising a timeout it had never actually configured.
+`ignoreEnvFile: true` makes the test's configuration the only configuration. A test whose
+setup is overridden by a file on disk is worse than a failing one: it still goes green, just
+not for the reason you think.
+
+### Asserting on responses meant the doubles had to be fakes, not mocks
+
+The obvious double for a TypeORM repository is `{ find: jest.fn() }`, and then the assertion
+becomes "`find` was called with `{ where: { assignedUserId } }`" — which checks the query
+this implementation happens to build rather than what the endpoint answers. Writing the
+double as a small in-memory fake that actually honours `where.assignedUserId` (and, on the
+other side, an `HttpService` stub that honours the `assignedUserId` param) puts every
+assertion back on things a client can see: these titles came back, the one with a dangling
+assignment is still among them, that filter returned an empty array. Slightly more code in
+the test file, and it survives any refactor that leaves the HTTP contract alone — which the
+mock version would not.
+
 ### Deciding what not to build
 
 Snapshotting each user's name and email onto the task row would make reads fully available,
